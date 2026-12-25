@@ -20,8 +20,12 @@ import java.util.function.IntConsumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(properties =
-        "spring.datasource.url=jdbc:mysql://localhost:3306/wallet_test?createDatabaseIfNotExist=true")
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:wallet_test;MODE=MySQL;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password="
+})
 class ConcurrencyTest {
 
     @Autowired UserRepository users;
