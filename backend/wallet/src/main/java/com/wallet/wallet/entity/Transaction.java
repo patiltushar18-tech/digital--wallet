@@ -23,6 +23,7 @@ public class Transaction {
     private String reference;
 
     @Enumerated(EnumType.STRING)
+    @Column(length = 20)
     private TxType type;
 
     private String description;

@@ -73,6 +73,17 @@ export default function Dashboard({ onLogout, onSend, notify }) {
     }
   };
 
+  const refund = async (transactionId) => {
+    if (!window.confirm("Refund this payment to the sender?")) return;
+    try {
+      await api.post(`/transactions/${transactionId}/refund`);
+      notify("Payment refunded ↩️");
+      load();
+    } catch (e) {
+      notify(e.response?.data?.message || "Refund failed", "err");
+    }
+  };
+
   const copyId = () => {
     navigator.clipboard.writeText(String(wallet.id));
     notify("Account ID copied 📋");
@@ -152,6 +163,14 @@ export default function Dashboard({ onLogout, onSend, notify }) {
                   {incoming ? "+" : "-"}₹{money(r.amount)}
                 </div>
                 <small>Balance ₹{money(r.balanceAfter)}</small>
+                {r.type === "TRANSFER" && incoming && !r.refunded && (
+                  <button className="tab" style={{ marginTop: 6 }} onClick={() => refund(r.transactionId)}>
+                    ↩ Refund
+                  </button>
+                )}
+                {r.type === "TRANSFER" && r.refunded && (
+                  <small style={{ color: "#f0abfc" }}>Refunded</small>
+                )}
               </div>
             </div>
           );
