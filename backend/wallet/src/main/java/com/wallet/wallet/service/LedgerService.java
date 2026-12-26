@@ -1,4 +1,3 @@
-
 package com.wallet.wallet.service;
 
 import java.math.BigDecimal;
@@ -37,9 +36,16 @@ public class LedgerService {
         this.entries = entries;
     }
 
-    /** Moves money from one account to another. Always writes a DEBIT and a CREDIT. */
+    /** Normal movement (transfer, top-up): not a reversal. */
     @Transactional
     public Transaction post(TxType type, Long fromId, Long toId, BigDecimal amount, String desc) {
+        return post(type, fromId, toId, amount, desc, null);
+    }
+
+    /** Moves money from one account to another. Always writes a DEBIT and a CREDIT. */
+    @Transactional
+    public Transaction post(TxType type, Long fromId, Long toId, BigDecimal amount,
+                            String desc, Long reversalOf) {
         if (amount == null || amount.signum() <= 0)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
         if (fromId.equals(toId))
@@ -61,6 +67,7 @@ public class LedgerService {
         tx.setReference(UUID.randomUUID().toString());
         tx.setType(type);
         tx.setDescription(desc);
+        tx.setReversalOf(reversalOf);
         tx = txRepo.save(tx);
 
         from.setBalance(from.getBalance().subtract(amount));

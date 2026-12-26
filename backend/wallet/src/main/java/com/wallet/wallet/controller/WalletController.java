@@ -9,6 +9,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.wallet.wallet.controller.WalletController.HistoryItem;
 import com.wallet.wallet.entity.Account;
 import com.wallet.wallet.entity.AccountType;
 import com.wallet.wallet.entity.LedgerEntry;
@@ -26,6 +28,7 @@ import com.wallet.wallet.repository.AccountRepository;
 import com.wallet.wallet.repository.LedgerEntryRepository;
 import com.wallet.wallet.repository.TransactionRepository;
 import com.wallet.wallet.service.LedgerService;
+import com.wallet.wallet.service.ReversalService;
 import com.wallet.wallet.service.TransferService;
 
 @RestController
@@ -37,16 +40,18 @@ public class WalletController {
     private final LedgerEntryRepository entries;
     private final TransactionRepository txRepo;
     private final TransferService transfers;
+    private final ReversalService reversals;
 
     public WalletController(AccountRepository accounts, LedgerService ledger,
-                            LedgerEntryRepository entries, TransactionRepository txRepo,
-                            TransferService transfers) {
-        this.accounts = accounts;
-        this.ledger = ledger;
-        this.entries = entries;
-        this.txRepo = txRepo;
-        this.transfers = transfers;
-    }
+                        LedgerEntryRepository entries, TransactionRepository txRepo,
+                        TransferService transfers, ReversalService reversals) {
+    this.accounts = accounts;
+    this.ledger = ledger;
+    this.entries = entries;
+    this.txRepo = txRepo;
+    this.transfers = transfers;
+    this.reversals = reversals;      // <- this line stores it
+}
 
     @GetMapping("/wallet")
     public Account wallet(@AuthenticationPrincipal Long userId) {
@@ -75,12 +80,12 @@ public class WalletController {
         return transfers.transfer(userId, key, req.toAccountId(), req.amount(), req.description());
     }
 
-    public record HistoryItem(Long id, String direction, BigDecimal amount, BigDecimal balanceAfter,
-                              Instant createdAt, String type, String description,
-                              Long counterpartyAccountId) {}
+    public record HistoryItem(Long id, Long transactionId, String direction, BigDecimal amount,
+                              BigDecimal balanceAfter, Instant createdAt, String type,
+                              String description, Long counterpartyAccountId, boolean refunded) {}
 
     // Transaction history (newest first), with type and the other account
-    @GetMapping("/transactions")
+        @GetMapping("/transactions")
     public Page<HistoryItem> history(@AuthenticationPrincipal Long userId,
                                      @RequestParam(defaultValue = "0") int page) {
         Account mine = wallet(userId);
@@ -91,11 +96,18 @@ public class WalletController {
                             .filter(x -> !x.getAccountId().equals(e.getAccountId()))
                             .map(LedgerEntry::getAccountId)
                             .findFirst().orElse(null);
-                    return new HistoryItem(e.getId(), e.getDirection().name(), e.getAmount(),
-                            e.getBalanceAfter(), e.getCreatedAt(),
+                    boolean refunded = tx != null && txRepo.existsByReversalOf(tx.getId());
+                    return new HistoryItem(e.getId(), e.getTransactionId(), e.getDirection().name(),
+                            e.getAmount(), e.getBalanceAfter(), e.getCreatedAt(),
                             tx == null ? null : tx.getType().name(),
                             tx == null ? null : tx.getDescription(),
-                            other);
+                            other, refunded);
                 });
+    }
+
+    @PostMapping("/transactions/{id}/refund")
+    public Map<String, Object> refund(@AuthenticationPrincipal Long userId, @PathVariable Long id) {
+        return reversals.reverse(userId, id);
+
     }
 }

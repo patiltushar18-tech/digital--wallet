@@ -28,6 +28,11 @@ public class Transaction {
 
     private String description;
 
+    // set only on REVERSAL transactions: the id of the transaction being undone.
+    // UNIQUE means a transaction can be reversed at most once (enforced by the database).
+    @Column(unique = true)
+    private Long reversalOf;
+
     private Instant createdAt = Instant.now();
 
     public Long getId() { return id; }
@@ -41,5 +46,9 @@ public class Transaction {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
+    public Long getReversalOf() { return reversalOf; }
+    public void setReversalOf(Long reversalOf) { this.reversalOf = reversalOf; }
+
+    public Instant createdAt() { return createdAt; }
     public Instant getCreatedAt() { return createdAt; }
 }
