@@ -21,6 +21,12 @@ public class User {
     private String email;
 
     @Column(nullable = false)
+    @org.hibernate.annotations.ColumnDefault("0")
+    private int failedAttempts;
+
+    private Instant lockedUntil;
+
+    @Column(nullable = false)
     private String passwordHash;
 
     private Instant createdAt = Instant.now();
@@ -36,4 +42,6 @@ public class User {
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }
     public Instant getCreatedAt() { return createdAt; }
+    public int getFailedAttempts() { return failedAttempts; }
+    public Instant getLockedUntil() { return lockedUntil; }
 }

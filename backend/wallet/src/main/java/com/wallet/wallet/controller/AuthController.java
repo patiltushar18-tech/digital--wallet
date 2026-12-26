@@ -1,5 +1,7 @@
 package com.wallet.wallet.controller;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -36,6 +38,28 @@ public class AuthController {
     }
 
     public record Creds(String email, String password) {}
+    
+    @PostMapping("/login")
+    public Map<String, String> login(@RequestBody Creds c) {
+        ResponseStatusException wrong =
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password");
+        User u = users.findByEmail(c.email()).orElseThrow(() -> wrong);
+
+        Instant lockEnd = Instant.now().plus(Duration.ofMinutes(15));
+        users.clearExpiredLock(u.getId(), Instant.now());
+
+        if (users.claimAttempt(u.getId()) == 0) {
+            users.lockIfExhausted(u.getId(), lockEnd);
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Account locked. Try again in 15 minutes");
+        }
+        if (!encoder.matches(c.password(), u.getPasswordHash())) {
+            users.lockIfExhausted(u.getId(), lockEnd);
+            throw wrong;
+        }
+        users.resetAttempts(u.getId());
+        return Map.of("token", jwt.generate(u.getId(), u.getEmail()));
+    }
 
     @PostMapping("/register")
     @Transactional
@@ -57,12 +81,5 @@ public class AuthController {
         return Map.of("token", jwt.generate(u.getId(), u.getEmail()));
     }
 
-    @PostMapping("/login")
-    public Map<String, String> login(@RequestBody Creds c) {
-        User u = users.findByEmail(c.email())
-                .filter(x -> encoder.matches(c.password(), x.getPasswordHash()))
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED, "Wrong email or password"));
-        return Map.of("token", jwt.generate(u.getId(), u.getEmail()));
-    }
+   
 }
