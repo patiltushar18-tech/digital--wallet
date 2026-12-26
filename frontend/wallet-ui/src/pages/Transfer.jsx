@@ -1,16 +1,50 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "../api";
 
 export default function Transfer({ onBack, notify }) {
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [nickname, setNickname] = useState("");
+  const [saved, setSaved] = useState([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // One key per "intent". It stays the same across retries.
   const keyRef = useRef(crypto.randomUUID());
   const newIntent = () => { keyRef.current = crypto.randomUUID(); };
+
+  const load = () =>
+    api.get("/beneficiaries")
+      .then((r) => setSaved(r.data))
+      .catch(() => setMessage("Could not load saved recipients"));
+
+  useEffect(() => { load(); }, []);
+
+  const pick = (id) => {
+    if (String(id) !== to) { setTo(String(id)); newIntent(); }
+  };
+
+  const save = async () => {
+    setMessage("");
+    try {
+      await api.post("/beneficiaries", { accountId: Number(to), nickname });
+      setNickname("");
+      notify("Recipient saved ⭐");
+      load();
+    } catch (e) {
+      setMessage(e.response?.data?.message || "Could not save");
+    }
+  };
+
+  const remove = async (b) => {
+    if (!window.confirm(`Remove ${b.nickname}?`)) return;
+    try {
+      await api.delete(`/beneficiaries/${b.id}`);
+      load();
+    } catch {
+      setMessage("Could not remove");
+    }
+  };
 
   const send = async () => {
     setBusy(true);
@@ -22,26 +56,51 @@ export default function Transfer({ onBack, notify }) {
         { headers: { "Idempotency-Key": keyRef.current } }
       );
       newIntent();
-      notify(`₹${amount} sent to account ${to} ✅`);
+      notify(`₹${amount} sent ✅`);
       onBack();
     } catch (e) {
-      // keep the SAME key: a retry can never pay twice
       setMessage(e.response?.data?.message || "Network problem. It is safe to press Send again.");
     } finally {
       setBusy(false);
     }
   };
 
+  const isSaved = saved.some((b) => String(b.accountId) === to);
+
   return (
     <div className="card" style={{ marginTop: 40 }}>
       <h2 className="title">➤ Send Money</h2>
-      <p className="sub">Safe to retry: duplicate payments are blocked</p>
+
+      {saved.length > 0 && (
+        <>
+          <span className="label">Saved recipients</span>
+          <div className="row">
+            {saved.map((b) => (
+              <span key={b.id}>
+                <button className={`tab ${String(b.accountId) === to ? "active" : ""}`}
+                        onClick={() => pick(b.accountId)}>
+                  {b.nickname} #{b.accountId}
+                </button>
+                <button className="tab" onClick={() => remove(b)} title="Remove">✕</button>
+              </span>
+            ))}
+          </div>
+        </>
+      )}
 
       <input className="input" placeholder="Recipient account ID" value={to}
              onChange={(e) => { setTo(e.target.value); newIntent(); }} />
+
+      {to && !isSaved && (
+        <div className="row">
+          <input className="input" style={{ flex: 2 }} placeholder="Nickname to save" value={nickname}
+                 maxLength={30} onChange={(e) => setNickname(e.target.value)} />
+          <button className="btn ghost" disabled={!nickname.trim()} onClick={save}>⭐ Save</button>
+        </div>
+      )}
+
       <input className="input" placeholder="Amount (₹)" value={amount}
              onChange={(e) => { setAmount(e.target.value); newIntent(); }} />
-
       <div className="quick">
         {[100, 500, 1000].map((v) => (
           <button key={v} className="tab" onClick={() => { setAmount(String(v)); newIntent(); }}>
@@ -49,7 +108,6 @@ export default function Transfer({ onBack, notify }) {
           </button>
         ))}
       </div>
-
       <input className="input" placeholder="Note (optional)" value={note} maxLength={60}
              onChange={(e) => { setNote(e.target.value); newIntent(); }} />
 
