@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import api from "../api";
+import QrScanner from "./QrScanner";
 
 export default function Transfer({ onBack, notify }) {
   const [to, setTo] = useState("");
@@ -9,6 +10,7 @@ export default function Transfer({ onBack, notify }) {
   const [saved, setSaved] = useState([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
 
   const keyRef = useRef(crypto.randomUUID());
   const newIntent = () => { keyRef.current = crypto.randomUUID(); };
@@ -22,6 +24,15 @@ export default function Transfer({ onBack, notify }) {
 
   const pick = (id) => {
     if (String(id) !== to) { setTo(String(id)); newIntent(); }
+  };
+
+  const handleScan = (text) => {
+  const match = /^wallet:pay\?to=(\d+)$/.exec(text);
+  setScanning(false);
+  if (!match) return setMessage("This is not a wallet QR code");
+  setMessage("");
+  setTo(match[1]);
+  newIntent();
   };
 
   const save = async () => {
@@ -70,6 +81,10 @@ export default function Transfer({ onBack, notify }) {
   return (
     <div className="card" style={{ marginTop: 40 }}>
       <h2 className="title">➤ Send Money</h2>
+      <button className="btn ghost" onClick={() => setScanning(!scanning)}>
+        {scanning ? "Close scanner" : "📷 Scan QR"}
+        </button>
+        {scanning && <QrScanner onScan={handleScan} />}
 
       {saved.length > 0 && (
         <>

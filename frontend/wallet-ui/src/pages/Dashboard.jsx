@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import api from "../api";
+import MyQr from "./MyQr";
 
 const money = (v) =>
   Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -119,7 +120,7 @@ export default function Dashboard({ onLogout, onSend, notify }) {
       <button className="chip click" onClick={copyId} title="Click to copy">
         Account ID: <b>{wallet.id}</b> &nbsp;📋
       </button>
-
+      <MyQr accountId={wallet.id} />
       <div className="stats">
         <div className="stat in"><small>Money in (recent)</small><b>+₹{money(moneyIn)}</b></div>
         <div className="stat out"><small>Money out (recent)</small><b>-₹{money(moneyOut)}</b></div>
