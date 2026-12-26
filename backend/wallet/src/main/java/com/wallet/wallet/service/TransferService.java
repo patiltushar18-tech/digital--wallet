@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -37,7 +38,7 @@ public class TransferService {
         this.mapper = mapper;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> transfer(Long userId, String key, Long toAccountId,
                                         BigDecimal amount, String description) {
         String hash = sha256(toAccountId + "|" + amount.stripTrailingZeros().toPlainString());

@@ -28,12 +28,14 @@ public class LedgerService {
     private final AccountRepository accounts;
     private final TransactionRepository txRepo;
     private final LedgerEntryRepository entries;
+    private final TransferLimitService limits;
 
-    public LedgerService(AccountRepository accounts, TransactionRepository txRepo,
-                         LedgerEntryRepository entries) {
+        public LedgerService(AccountRepository accounts, TransactionRepository txRepo,
+                         LedgerEntryRepository entries, TransferLimitService limits) {
         this.accounts = accounts;
         this.txRepo = txRepo;
         this.entries = entries;
+        this.limits = limits;
     }
 
     /** Normal movement (transfer, top-up): not a reversal. */
@@ -62,6 +64,8 @@ public class LedgerService {
         // Only the SYSTEM account may go negative
         if (from.getType() != AccountType.SYSTEM && from.getBalance().compareTo(amount) < 0)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Insufficient funds");
+        
+        if (type == TxType.TRANSFER) limits.check(fromId, amount);
 
         Transaction tx = new Transaction();
         tx.setReference(UUID.randomUUID().toString());

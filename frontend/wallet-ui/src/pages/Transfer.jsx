@@ -75,12 +75,14 @@ export default function Transfer({ onBack, notify }) {
       setBusy(false);
     }
   };
-
+  const [left, setLeft] = useState(null);
+    useEffect(() => { api.get("/limit").then((r) => setLeft(r.data.remaining)).catch(() => {}); }, []);
   const isSaved = saved.some((b) => String(b.accountId) === to);
 
   return (
     <div className="card" style={{ marginTop: 40 }}>
       <h2 className="title">➤ Send Money</h2>
+      {left !== null && <span className="chip">Left today: ₹{left}</span>}
       <button className="btn ghost" onClick={() => setScanning(!scanning)}>
         {scanning ? "Close scanner" : "📷 Scan QR"}
         </button>

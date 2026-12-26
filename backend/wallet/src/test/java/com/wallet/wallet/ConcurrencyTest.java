@@ -109,4 +109,16 @@ class ConcurrencyTest {
         assertThat(balance(b.accountId())).isEqualByComparingTo("10");
         assertThat(verifier.verify().get("ok")).isEqualTo(true);
     }
+    @Test
+    void parallelTransfersCannotBreakDailyLimit() throws Exception {
+        Wallet a = newWallet(20000);
+        Wallet b = newWallet(0);
+
+        int ok = runParallel(30, i -> transfers.transfer(
+                a.userId(), UUID.randomUUID().toString(), b.accountId(), new BigDecimal("1000"), "t"));
+
+        assertThat(ok).isEqualTo(10);
+        assertThat(balance(b.accountId())).isEqualByComparingTo("10000");
+    }
+
 }
