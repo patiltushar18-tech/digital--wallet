@@ -38,7 +38,3 @@ node_modules/
 dist/
 .env
 .idea/
-
-.github/modernize/
-
-application-local.properties
